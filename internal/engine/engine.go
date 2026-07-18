@@ -42,8 +42,8 @@ func (e *Engine) Start(config model.Config) (model.Session, error) {
 	if sample.OnAC {
 		return model.Session{}, errors.New("disconnect AC power before starting a battery test")
 	}
-	if config.Interval < time.Second {
-		return model.Session{}, errors.New("sample interval must be at least 1 second")
+	if !model.IsSampleInterval(config.Interval) {
+		return model.Session{}, errors.New("sample interval must be one of: 5s, 15s, 30s, 1m, 2m, 3m, 5m, 10m")
 	}
 	if config.RapidThresholdPerHour <= 0 {
 		return model.Session{}, errors.New("rapid-drain threshold must be greater than zero")

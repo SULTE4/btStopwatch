@@ -42,7 +42,7 @@ func Text(result model.Result) string {
 		}
 	}
 	b.WriteString("\nBATTERY CHART (100% top, 0% bottom)\n")
-	b.WriteString(analyze.Chart(result.Samples, 72, 14))
+	b.WriteString(analyze.Chart(result.Samples, analyze.ChartOptions{Width: 72, Height: 14, Start: result.Session.StartedAt, End: result.EndedAt, Interval: result.Session.Interval}))
 	b.WriteByte('\n')
 	return b.String()
 }

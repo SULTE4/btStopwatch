@@ -53,6 +53,16 @@ func TestSessionPersistenceAndResultHistory(t *testing.T) {
 	}
 }
 
+func TestLoadConfigNormalizesLegacyInterval(t *testing.T) {
+	st := New(t.TempDir())
+	if err := st.SaveConfig(model.Config{Interval: 45 * time.Second, RapidThresholdPerHour: 20}); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.LoadConfig().Interval; got != time.Minute {
+		t.Fatalf("normalized interval = %s, want 1m", got)
+	}
+}
+
 func TestWorkerLockReportsRunning(t *testing.T) {
 	st := New(t.TempDir())
 	lock, err := st.AcquireWorkerLock()

@@ -233,13 +233,15 @@ func (m *Model) start() (tea.Model, tea.Cmd) {
 
 func (m *Model) adjustSetting(direction int) {
 	if m.setting == 0 {
-		m.config.Interval += time.Duration(direction) * time.Second
-		if m.config.Interval < time.Second {
-			m.config.Interval = time.Second
+		current := 0
+		for i, interval := range model.SampleIntervals {
+			if interval == m.config.Interval {
+				current = i
+				break
+			}
 		}
-		if m.config.Interval > time.Minute {
-			m.config.Interval = time.Minute
-		}
+		current = min(len(model.SampleIntervals)-1, max(0, current+direction))
+		m.config.Interval = model.SampleIntervals[current]
 		return
 	}
 	m.config.RapidThresholdPerHour += float64(direction) * 5
@@ -325,25 +327,27 @@ func (m *Model) dashboardView() string {
 		sample = m.samples[len(m.samples)-1]
 	}
 	stats := m.statsContent(sample)
-	graphWidth := max(18, m.width-leftWidth-1)
-	graphHeight := bodyHeight
-	graph := m.graphContent(graphWidth-4, graphHeight-4)
 	if m.width < 92 {
-		topHeight := max(8, bodyHeight/2)
+		stats = m.compactStatsContent(sample)
+		topHeight := 8
+		graphHeight := bodyHeight - topHeight
+		graph := m.graphContent(m.width-4, graphHeight-3)
 		return lipgloss.JoinVertical(lipgloss.Left,
 			renderPanel("BATTERY", stats, m.width, topHeight),
-			renderPanel("DISCHARGE HISTORY", graph, m.width, bodyHeight-topHeight),
+			renderPanel("DISCHARGE HISTORY", graph, m.width, graphHeight),
 		)
 	}
+	graphWidth := max(18, m.width-leftWidth-1)
+	graph := m.graphContent(graphWidth-4, bodyHeight-3)
 	return lipgloss.JoinHorizontal(lipgloss.Top,
 		renderPanel("BATTERY", stats, leftWidth, bodyHeight),
-		renderPanel("DISCHARGE HISTORY", graph, graphWidth, graphHeight),
+		renderPanel("DISCHARGE HISTORY", graph, graphWidth, bodyHeight),
 	)
 }
 
 func (m *Model) statsContent(sample model.Sample) string {
 	capacity := sample.Capacity
-	rate := currentRate(m.samples)
+	rate := currentRate(m.samples, m.session.Interval)
 	elapsed := time.Duration(0)
 	if m.running {
 		elapsed = time.Since(m.session.StartedAt)
@@ -373,20 +377,36 @@ func (m *Model) statsContent(sample model.Sample) string {
 		sample.Status, start, report.FormatDuration(elapsed), rate, sample.PowerNow, estimate, len(m.samples))
 }
 
+func (m *Model) compactStatsContent(sample model.Sample) string {
+	rate := currentRate(m.samples, m.session.Interval)
+	elapsed := time.Duration(0)
+	start := sample.Capacity
+	if m.running {
+		elapsed = time.Since(m.session.StartedAt)
+		start = m.session.StartCapacity
+	} else if !m.session.StartedAt.IsZero() {
+		start = m.session.StartCapacity
+	}
+	return fmt.Sprintf("CHARGE %.1f%%   STATUS %s\nSTART %.1f%%    ELAPSED %s\nDRAIN %.1f%%/h   POWER %.2f W\nSAMPLES %d",
+		sample.Capacity, sample.Status, start, report.FormatDuration(elapsed), rate, sample.PowerNow, len(m.samples))
+}
+
 func (m *Model) graphContent(width, height int) string {
 	if len(m.samples) == 0 {
 		return lipgloss.NewStyle().Foreground(dim).Render("\nWaiting for battery samples")
 	}
-	height = max(4, height-3)
-	chart := analyze.Chart(m.samples, max(10, width), height)
+	end := m.samples[len(m.samples)-1].Time
+	if m.running {
+		end = time.Now()
+	}
+	chart := analyze.Chart(m.samples, analyze.ChartOptions{
+		Width: width, Height: height, Start: m.session.StartedAt, End: end, Interval: m.session.Interval,
+	})
 	color := cyan
-	if currentRate(m.samples) >= m.config.RapidThresholdPerHour {
+	if currentRate(m.samples, m.session.Interval) >= m.config.RapidThresholdPerHour {
 		color = red
 	}
-	legend := fmt.Sprintf("100%%  current %.1f%%   rapid threshold %.0f%%/h", m.samples[len(m.samples)-1].Capacity, m.config.RapidThresholdPerHour)
-	return lipgloss.NewStyle().Foreground(dim).Render(legend) + "\n" +
-		lipgloss.NewStyle().Foreground(color).Render(chart) + "\n" +
-		lipgloss.NewStyle().Foreground(dim).Render("0%    "+m.session.StartedAt.Format("15:04:05")+" -> "+time.Now().Format("15:04:05"))
+	return lipgloss.NewStyle().Foreground(color).Render(chart)
 }
 
 func (m *Model) historyView() string {
@@ -426,12 +446,21 @@ func (m *Model) resultView() string {
 		r.AverageRate, r.EndedAt.Format("2006-01-02 15:04:05"), report.Reason(r.EndReason),
 		r.EstimatedEnd, len(r.RapidPeriods), len(r.Gaps))
 	if m.width < 92 {
-		return renderPanel("RESULT", summary+"\n\n"+analyze.Chart(r.Samples, max(20, m.width-4), max(4, h-16)), m.width, h)
+		compact := fmt.Sprintf("DURATION %s   CHARGE %.1f%% -> %.1f%%\nDRAIN %.1f%%/h   REASON %s",
+			report.FormatDuration(r.Duration), r.Session.StartCapacity, r.EndCapacity, r.AverageRate, report.Reason(r.EndReason))
+		chart := resultChart(r, m.width-4, max(7, h-8))
+		return renderPanel("RESULT", compact+"\n\n"+chart, m.width, h)
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top,
 		renderPanel("RESULT", summary, leftWidth, h),
-		renderPanel("BATTERY LIFE", analyze.Chart(r.Samples, max(20, m.width-leftWidth-5), max(4, h-4)), m.width-leftWidth, h),
+		renderPanel("BATTERY LIFE", resultChart(r, m.width-leftWidth-5, h-4), m.width-leftWidth, h),
 	)
+}
+
+func resultChart(result model.Result, width, height int) string {
+	return analyze.Chart(result.Samples, analyze.ChartOptions{
+		Width: width, Height: height, Start: result.Session.StartedAt, End: result.EndedAt, Interval: result.Session.Interval,
+	})
 }
 
 func (m *Model) settingsView() string {
@@ -501,12 +530,13 @@ func renderPanel(title, content string, width, height int) string {
 	return panel.Width(width - 2).Height(height - 2).Render(titleStyle.Render(title) + "\n" + content)
 }
 
-func currentRate(samples []model.Sample) float64 {
+func currentRate(samples []model.Sample, interval time.Duration) float64 {
+	window := max(5*time.Minute, interval)
 	if len(samples) < 2 {
 		return 0
 	}
 	last := samples[len(samples)-1]
-	cutoff := last.Time.Add(-5 * time.Minute)
+	cutoff := last.Time.Add(-window)
 	first := samples[0]
 	for i := len(samples) - 2; i >= 0; i-- {
 		first = samples[i]

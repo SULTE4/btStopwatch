@@ -2,6 +2,17 @@ package model
 
 import "time"
 
+var SampleIntervals = []time.Duration{
+	5 * time.Second,
+	15 * time.Second,
+	30 * time.Second,
+	time.Minute,
+	2 * time.Minute,
+	3 * time.Minute,
+	5 * time.Minute,
+	10 * time.Minute,
+}
+
 const (
 	EndManual             = "manual"
 	EndACConnected        = "ac_connected"
@@ -60,5 +71,36 @@ type Config struct {
 }
 
 func DefaultConfig() Config {
-	return Config{Interval: 5 * time.Second, RapidThresholdPerHour: 20}
+	return Config{Interval: time.Minute, RapidThresholdPerHour: 20}
+}
+
+func IsSampleInterval(interval time.Duration) bool {
+	for _, candidate := range SampleIntervals {
+		if interval == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+func NearestSampleInterval(interval time.Duration) time.Duration {
+	if interval <= 0 {
+		return DefaultConfig().Interval
+	}
+	best := SampleIntervals[0]
+	bestDistance := absDuration(interval - best)
+	for _, candidate := range SampleIntervals[1:] {
+		distance := absDuration(interval - candidate)
+		if distance < bestDistance || distance == bestDistance && candidate > best {
+			best, bestDistance = candidate, distance
+		}
+	}
+	return best
+}
+
+func absDuration(value time.Duration) time.Duration {
+	if value < 0 {
+		return -value
+	}
+	return value
 }

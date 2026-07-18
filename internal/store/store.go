@@ -173,9 +173,7 @@ func (s *Store) ListResults() ([]model.Result, error) {
 func (s *Store) LoadConfig() model.Config {
 	config := model.DefaultConfig()
 	_ = readJSON(filepath.Join(s.Root, "config.json"), &config)
-	if config.Interval <= 0 {
-		config.Interval = model.DefaultConfig().Interval
-	}
+	config.Interval = model.NearestSampleInterval(config.Interval)
 	if config.RapidThresholdPerHour <= 0 {
 		config.RapidThresholdPerHour = model.DefaultConfig().RapidThresholdPerHour
 	}

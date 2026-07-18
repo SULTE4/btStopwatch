@@ -102,7 +102,7 @@ func runStart(eng *engine.Engine, st *store.Store, args []string, stdout, stderr
 		return err
 	}
 	if flags.NArg() != 0 {
-		return errors.New("usage: btstopwatch start [--interval 5s] [--rapid-threshold 20]")
+		return errors.New("usage: btstopwatch start [--interval 1m] [--rapid-threshold 20]")
 	}
 	session, err := eng.Start(config)
 	if err != nil {
@@ -190,6 +190,6 @@ Usage:
   btstopwatch results [session-id]    List or print completed tests
 
 Start options:
-  --interval 5s             Sampling interval (minimum 1s)
+  --interval 1m             Sampling interval: 5s, 15s, 30s, 1m, 2m, 3m, 5m, or 10m
   --rapid-threshold 20      Rapid drain threshold in percent per hour`)
 }

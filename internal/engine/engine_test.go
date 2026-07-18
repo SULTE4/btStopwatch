@@ -1,6 +1,9 @@
 package engine
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,5 +41,30 @@ func TestRecoverFinalizesLastDurableSample(t *testing.T) {
 	}
 	if result.EndReason != model.EndUnexpectedShutdown {
 		t.Fatalf("reason = %q", result.EndReason)
+	}
+}
+
+func TestStartRejectsIntervalOutsidePresets(t *testing.T) {
+	power := t.TempDir()
+	for name, files := range map[string]map[string]string{
+		"BAT0": {"type": "Battery\n", "capacity": "100\n", "status": "Discharging\n"},
+		"AC":   {"type": "Mains\n", "online": "0\n"},
+	} {
+		dir := filepath.Join(power, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for file, value := range files {
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(value), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	_, err := New(store.New(t.TempDir()), power).Start(model.Config{
+		Interval: 45 * time.Second, RapidThresholdPerHour: 20,
+	})
+	if err == nil || !strings.Contains(err.Error(), "must be one of") {
+		t.Fatalf("Start error = %v, want preset validation", err)
 	}
 }
