@@ -132,9 +132,9 @@ func (m *Model) handleKey(key string) (tea.Model, tea.Cmd) {
 	switch m.screen {
 	case dashboard:
 		switch key {
-		case "tab", "right":
+		case "tab", "right", "l":
 			m.selected = (m.selected + 1) % 4
-		case "shift+tab", "left":
+		case "shift+tab", "left", "h":
 			m.selected = (m.selected + 3) % 4
 		case "s":
 			return m.start()
@@ -164,7 +164,7 @@ func (m *Model) handleKey(key string) (tea.Model, tea.Cmd) {
 		}
 	case history:
 		switch key {
-		case "esc", "backspace":
+		case "esc", "backspace", "h":
 			m.screen, m.selected = dashboard, 0
 		case "up", "k":
 			if m.selected > 0 {
@@ -174,7 +174,7 @@ func (m *Model) handleKey(key string) (tea.Model, tea.Cmd) {
 			if m.selected+1 < len(m.results) {
 				m.selected++
 			}
-		case "enter":
+		case "enter", "l":
 			if len(m.results) > 0 {
 				r := m.results[m.selected]
 				m.result = &r
@@ -182,7 +182,7 @@ func (m *Model) handleKey(key string) (tea.Model, tea.Cmd) {
 			}
 		}
 	case resultDetail:
-		if key == "esc" || key == "backspace" || key == "enter" {
+		if key == "esc" || key == "backspace" || key == "enter" || key == "h" {
 			m.screen = history
 		}
 	case settings:
@@ -295,8 +295,8 @@ func (m *Model) View() tea.View {
 		body = m.dashboardView()
 	}
 	header := m.headerView()
-	actions := m.actionView()
-	content := lipgloss.JoinVertical(lipgloss.Left, header, body, actions)
+	footer := m.footerView()
+	content := lipgloss.JoinVertical(lipgloss.Left, header, body, footer)
 	return fullView(content)
 }
 
@@ -313,11 +313,40 @@ func (m *Model) headerView() string {
 		right = fmt.Sprintf(" %s  %s ", m.session.ID, report.FormatDuration(time.Since(m.session.StartedAt)))
 	}
 	gap := max(1, m.width-lipgloss.Width(title)-lipgloss.Width(status)-lipgloss.Width(right))
-	return title + strings.Repeat(" ", gap) + status + right
+	top := title + strings.Repeat(" ", gap) + status + right
+	return lipgloss.JoinVertical(lipgloss.Left, top, m.breadcrumbView())
+}
+
+func (m *Model) breadcrumbView() string {
+	parts := m.breadcrumbParts()
+	separator := lipgloss.NewStyle().Foreground(dim).Render(" › ")
+	for i, part := range parts {
+		style := lipgloss.NewStyle().Foreground(dim)
+		if i == len(parts)-1 {
+			style = style.Foreground(cyan).Bold(true)
+		}
+		parts[i] = style.Render(part)
+	}
+	return " " + strings.Join(parts, separator)
+}
+
+func (m *Model) breadcrumbParts() []string {
+	switch m.screen {
+	case history:
+		return []string{"Dashboard", "Results"}
+	case resultDetail:
+		return []string{"Dashboard", "Results", "Detail"}
+	case settings:
+		return []string{"Dashboard", "Settings"}
+	case confirmStop:
+		return []string{"Dashboard", "Stop Test"}
+	default:
+		return []string{"Dashboard"}
+	}
 }
 
 func (m *Model) dashboardView() string {
-	bodyHeight := max(9, m.height-4)
+	bodyHeight := m.bodyHeight()
 	leftWidth := 32
 	if m.width < 92 {
 		leftWidth = m.width
@@ -410,10 +439,10 @@ func (m *Model) graphContent(width, height int) string {
 }
 
 func (m *Model) historyView() string {
-	h := max(9, m.height-4)
+	h := m.bodyHeight()
 	var lines []string
 	if len(m.results) == 0 {
-		lines = append(lines, "", "No completed battery tests")
+		lines = append(lines, "", "No completed battery tests yet.", "", "Run a battery test from Dashboard, then return here.")
 	}
 	limit := max(1, h-4)
 	start := 0
@@ -435,9 +464,9 @@ func (m *Model) historyView() string {
 }
 
 func (m *Model) resultView() string {
-	h := max(9, m.height-4)
+	h := m.bodyHeight()
 	if m.result == nil {
-		return renderPanel("RESULT", "No result selected", m.width, h)
+		return renderPanel("RESULT DETAIL", "No result selected", m.width, h)
 	}
 	r := *m.result
 	leftWidth := 35
@@ -449,10 +478,10 @@ func (m *Model) resultView() string {
 		compact := fmt.Sprintf("DURATION %s   CHARGE %.1f%% -> %.1f%%\nDRAIN %.1f%%/h   REASON %s",
 			report.FormatDuration(r.Duration), r.Session.StartCapacity, r.EndCapacity, r.AverageRate, report.Reason(r.EndReason))
 		chart := resultChart(r, m.width-4, max(7, h-8))
-		return renderPanel("RESULT", compact+"\n\n"+chart, m.width, h)
+		return renderPanel("RESULT DETAIL", compact+"\n\n"+chart, m.width, h)
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top,
-		renderPanel("RESULT", summary, leftWidth, h),
+		renderPanel("RESULT DETAIL", summary, leftWidth, h),
 		renderPanel("BATTERY LIFE", resultChart(r, m.width-leftWidth-5, h-4), m.width-leftWidth, h),
 	)
 }
@@ -464,7 +493,7 @@ func resultChart(result model.Result, width, height int) string {
 }
 
 func (m *Model) settingsView() string {
-	h := max(9, m.height-4)
+	h := m.bodyHeight()
 	rows := []string{
 		fmt.Sprintf("Sample interval        %s", m.config.Interval),
 		fmt.Sprintf("Rapid drain threshold  %.0f%% per hour", m.config.RapidThresholdPerHour),
@@ -479,34 +508,28 @@ func (m *Model) settingsView() string {
 }
 
 func (m *Model) confirmView() string {
-	h := max(9, m.height-4)
+	h := m.bodyHeight()
 	content := "\nStop and finalize the active battery test?\n\n" +
 		lipgloss.NewStyle().Foreground(red).Bold(true).Render("YES") + "    " +
 		lipgloss.NewStyle().Foreground(dim).Render("NO")
 	return renderPanel("CONFIRM STOP", content, m.width, h)
 }
 
-func (m *Model) actionView() string {
-	labels := []string{"START", "RESULTS", "SETTINGS", "QUIT"}
-	if m.running {
-		labels[0] = "STOP"
+func (m *Model) bodyHeight() int {
+	return max(9, m.height-5)
+}
+
+func (m *Model) footerView() string {
+	var bar string
+	if m.screen == dashboard {
+		bar = m.dashboardTabsView()
+	} else {
+		bar = lipgloss.NewStyle().Foreground(dim).Render(m.contextHints())
 	}
-	parts := make([]string, len(labels))
-	for i, label := range labels {
-		style := lipgloss.NewStyle().Padding(0, 2).Foreground(dim)
-		if i == m.selected && m.screen == dashboard {
-			style = style.Foreground(ink).Background(lipgloss.Color("#176B78")).Bold(true)
-		}
-		parts[i] = style.Render(label)
-	}
-	bar := strings.Join(parts, " ")
 	if m.message != "" {
 		available := m.width - lipgloss.Width(bar) - 2
 		if available > 8 {
-			msg := m.message
-			if len(msg) > available {
-				msg = msg[:available-3] + "..."
-			}
+			msg := truncateText(m.message, available)
 			bar += strings.Repeat(" ", max(1, m.width-lipgloss.Width(bar)-lipgloss.Width(msg))) +
 				lipgloss.NewStyle().Foreground(yellow).Render(msg)
 		}
@@ -514,13 +537,65 @@ func (m *Model) actionView() string {
 	return bar
 }
 
+func (m *Model) dashboardTabsView() string {
+	labels := []string{"[S] START", "[R] RESULTS", "[C] SETTINGS", "[Q] QUIT"}
+	if m.running {
+		labels[0] = "[X] STOP"
+	}
+	parts := make([]string, len(labels))
+	for i, label := range labels {
+		style := lipgloss.NewStyle().Padding(0, 1).Foreground(dim)
+		if i == m.selected {
+			style = style.Foreground(ink).Background(lipgloss.Color("#176B78")).Bold(true)
+		}
+		parts[i] = style.Render(label)
+	}
+	return strings.Join(parts, " ")
+}
+
+func (m *Model) contextHints() string {
+	switch m.screen {
+	case history:
+		if len(m.results) == 0 {
+			return "Esc/h Dashboard"
+		}
+		return "↑/k ↓/j Select • Enter/l Open • Esc/h Dashboard"
+	case resultDetail:
+		return "Enter/Esc/h Back to Results"
+	case settings:
+		return "↑/k ↓/j Select • ←/h →/l Adjust • Enter Save • Esc Cancel"
+	case confirmStop:
+		return "Y/Enter Stop • N/Esc Cancel"
+	default:
+		return ""
+	}
+}
+
 func (m *Model) compactView() string {
 	state := "idle"
 	if m.running {
 		state = "recording"
 	}
-	return fmt.Sprintf("BT STOPWATCH\n%s\n\nTerminal: %dx%d\nResize to 60x24\n\n%s",
-		strings.ToUpper(state), m.width, m.height, m.message)
+	return fmt.Sprintf("BT STOPWATCH\n%s\n%s\n\nTerminal: %dx%d\nResize to 60x24\n\n%s",
+		m.breadcrumbText(), strings.ToUpper(state), m.width, m.height, m.message)
+}
+
+func (m *Model) breadcrumbText() string {
+	return strings.Join(m.breadcrumbParts(), " › ")
+}
+
+func truncateText(value string, width int) string {
+	if lipgloss.Width(value) <= width {
+		return value
+	}
+	if width <= 3 {
+		return strings.Repeat(".", max(0, width))
+	}
+	runes := []rune(value)
+	for len(runes) > 0 && lipgloss.Width(string(runes)) > width-3 {
+		runes = runes[:len(runes)-1]
+	}
+	return string(runes) + "..."
 }
 
 func renderPanel(title, content string, width, height int) string {
