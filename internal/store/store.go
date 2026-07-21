@@ -12,27 +12,27 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/sulte4/btStopwatch/internal/model"
+	"github.com/sulte4/BattBench/internal/model"
 )
 
-var ErrNoActiveSession = errors.New("no active battery test")
+var ErrNoActiveSession = errors.New("no active battery benchmark")
 
 type Store struct {
 	Root string
 }
 
 func DefaultRoot() (string, error) {
-	if root := os.Getenv("BTSTOPWATCH_STATE_DIR"); root != "" {
+	if root := os.Getenv("BATTBENCH_STATE_DIR"); root != "" {
 		return root, nil
 	}
 	if root := os.Getenv("XDG_STATE_HOME"); root != "" {
-		return filepath.Join(root, "btstopwatch"), nil
+		return filepath.Join(root, "battbench"), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".local", "state", "btstopwatch"), nil
+	return filepath.Join(home, ".local", "state", "battbench"), nil
 }
 
 func New(root string) *Store {

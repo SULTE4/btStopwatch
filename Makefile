@@ -1,4 +1,4 @@
-BINARY := btstopwatch
+BINARY := battbench
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sulte4/btStopwatch/internal/analyze"
-	"github.com/sulte4/btStopwatch/internal/model"
+	"github.com/sulte4/BattBench/internal/analyze"
+	"github.com/sulte4/BattBench/internal/model"
 )
 
 func Text(result model.Result) string {
@@ -15,7 +15,7 @@ func Text(result model.Result) string {
 	if result.EstimatedEnd {
 		estimated = " (estimated from last durable sample)"
 	}
-	fmt.Fprintf(&b, "BATTERY STOPWATCH RESULT\n")
+	fmt.Fprintf(&b, "BATTBENCH RESULT\n")
 	fmt.Fprintf(&b, "Session:       %s\n", result.Session.ID)
 	fmt.Fprintf(&b, "Started:       %s\n", result.Session.StartedAt.Format(time.RFC3339))
 	fmt.Fprintf(&b, "Ended:         %s%s\n", result.EndedAt.Format(time.RFC3339), estimated)

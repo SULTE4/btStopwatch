@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sulte4/btStopwatch/internal/engine"
-	"github.com/sulte4/btStopwatch/internal/model"
-	"github.com/sulte4/btStopwatch/internal/report"
-	"github.com/sulte4/btStopwatch/internal/store"
-	"github.com/sulte4/btStopwatch/internal/tui"
+	"github.com/sulte4/BattBench/internal/engine"
+	"github.com/sulte4/BattBench/internal/model"
+	"github.com/sulte4/BattBench/internal/report"
+	"github.com/sulte4/BattBench/internal/store"
+	"github.com/sulte4/BattBench/internal/tui"
 )
 
 func Run(args []string, stdout, stderr io.Writer) error {
@@ -25,7 +25,7 @@ func Run(args []string, stdout, stderr io.Writer) error {
 	if err := st.Ensure(); err != nil {
 		return err
 	}
-	powerRoot := os.Getenv("BTSTOPWATCH_POWER_DIR")
+	powerRoot := os.Getenv("BATTBENCH_POWER_DIR")
 	if powerRoot == "" {
 		powerRoot = "/sys/class/power_supply"
 	}
@@ -40,7 +40,7 @@ func Run(args []string, stdout, stderr io.Writer) error {
 
 	recovered, didRecover, err := eng.Recover()
 	if err != nil {
-		return fmt.Errorf("recover interrupted test: %w", err)
+		return fmt.Errorf("recover interrupted benchmark: %w", err)
 	}
 
 	if len(args) == 0 {
@@ -60,7 +60,7 @@ func Run(args []string, stdout, stderr io.Writer) error {
 		return runStart(eng, st, args[1:], stdout, stderr)
 	case "status":
 		if len(args) != 1 {
-			return errors.New("usage: btstopwatch status")
+			return errors.New("usage: battbench status")
 		}
 		if didRecover {
 			printRecovered(stdout, st, recovered)
@@ -69,7 +69,7 @@ func Run(args []string, stdout, stderr io.Writer) error {
 		return runStatus(eng, stdout)
 	case "stop":
 		if len(args) != 1 {
-			return errors.New("usage: btstopwatch stop")
+			return errors.New("usage: battbench stop")
 		}
 		if didRecover {
 			printRecovered(stdout, st, recovered)
@@ -88,7 +88,7 @@ func Run(args []string, stdout, stderr io.Writer) error {
 		printHelp(stdout)
 		return nil
 	default:
-		return fmt.Errorf("unknown command %q; run btstopwatch help", args[0])
+		return fmt.Errorf("unknown command %q; run battbench help", args[0])
 	}
 }
 
@@ -102,13 +102,13 @@ func runStart(eng *engine.Engine, st *store.Store, args []string, stdout, stderr
 		return err
 	}
 	if flags.NArg() != 0 {
-		return errors.New("usage: btstopwatch start [--interval 1m] [--rapid-threshold 20]")
+		return errors.New("usage: battbench start [--interval 1m] [--rapid-threshold 20]")
 	}
 	session, err := eng.Start(config)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "Battery test %s is recording in the background from %.1f%%.\n", session.ID, session.StartCapacity)
+	fmt.Fprintf(stdout, "Battery benchmark %s is recording in the background from %.1f%%.\n", session.ID, session.StartCapacity)
 	if session.StartCapacity < 99.5 {
 		fmt.Fprintln(stdout, "Recommendation: begin at 100% for a full battery-life measurement.")
 	}
@@ -122,7 +122,7 @@ func runStatus(eng *engine.Engine, stdout io.Writer) error {
 		return err
 	}
 	if !running {
-		fmt.Fprintln(stdout, "No battery test is running.")
+		fmt.Fprintln(stdout, "No battery benchmark is running.")
 		return nil
 	}
 	current := session.StartCapacity
@@ -150,7 +150,7 @@ func runResults(st *store.Store, args []string, stdout io.Writer) error {
 		return err
 	}
 	if len(args) > 1 {
-		return errors.New("usage: btstopwatch results [session-id]")
+		return errors.New("usage: battbench results [session-id]")
 	}
 	if len(args) == 1 {
 		for _, result := range results {
@@ -162,7 +162,7 @@ func runResults(st *store.Store, args []string, stdout io.Writer) error {
 		return fmt.Errorf("result %q not found", args[0])
 	}
 	if len(results) == 0 {
-		fmt.Fprintln(stdout, "No completed battery tests.")
+		fmt.Fprintln(stdout, "No completed battery benchmarks.")
 		return nil
 	}
 	fmt.Fprintln(stdout, "SESSION                    START    END     DURATION   REASON")
@@ -175,19 +175,19 @@ func runResults(st *store.Store, args []string, stdout io.Writer) error {
 }
 
 func printRecovered(stdout io.Writer, st *store.Store, result model.Result) {
-	fmt.Fprintf(stdout, "Recovered interrupted test %s. Estimated duration: %s.\nReport: %s\n",
+	fmt.Fprintf(stdout, "Recovered interrupted benchmark %s. Estimated duration: %s.\nReport: %s\n",
 		result.Session.ID, report.FormatDuration(result.Duration), st.ReportPath(result.Session.ID))
 }
 
 func printHelp(w io.Writer) {
-	fmt.Fprintln(w, `btstopwatch measures laptop battery life in a detached recorder.
+	fmt.Fprintln(w, `BattBench benchmarks real-world Linux laptop battery life with a detached recorder.
 
 Usage:
-  btstopwatch                         Open the interactive dashboard
-  btstopwatch start [options]         Start recording and exit
-  btstopwatch status                  Print the active test
-  btstopwatch stop                    Stop and finalize the active test
-  btstopwatch results [session-id]    List or print completed tests
+  battbench                         Open the interactive dashboard
+  battbench start [options]         Start recording and exit
+  battbench status                  Print the active benchmark
+  battbench stop                    Stop and finalize the active benchmark
+  battbench results [session-id]    List or print completed benchmarks
 
 Start options:
   --interval 1m             Sampling interval: 5s, 15s, 30s, 1m, 2m, 3m, 5m, or 10m

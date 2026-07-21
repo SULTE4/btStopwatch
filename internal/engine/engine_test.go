@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sulte4/btStopwatch/internal/model"
-	"github.com/sulte4/btStopwatch/internal/store"
+	"github.com/sulte4/BattBench/internal/model"
+	"github.com/sulte4/BattBench/internal/store"
 )
 
 func TestRecoverFinalizesLastDurableSample(t *testing.T) {

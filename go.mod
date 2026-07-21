@@ -1,4 +1,4 @@
-module github.com/sulte4/btStopwatch
+module github.com/sulte4/BattBench
 
 go 1.26.4
 

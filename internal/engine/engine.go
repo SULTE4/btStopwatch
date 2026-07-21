@@ -12,11 +12,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/sulte4/btStopwatch/internal/analyze"
-	"github.com/sulte4/btStopwatch/internal/battery"
-	"github.com/sulte4/btStopwatch/internal/model"
-	"github.com/sulte4/btStopwatch/internal/report"
-	"github.com/sulte4/btStopwatch/internal/store"
+	"github.com/sulte4/BattBench/internal/analyze"
+	"github.com/sulte4/BattBench/internal/battery"
+	"github.com/sulte4/BattBench/internal/model"
+	"github.com/sulte4/BattBench/internal/report"
+	"github.com/sulte4/BattBench/internal/store"
 )
 
 type Engine struct {
@@ -31,7 +31,7 @@ func New(st *store.Store, powerRoot string) *Engine {
 
 func (e *Engine) Start(config model.Config) (model.Session, error) {
 	if _, err := e.Store.LoadActive(); err == nil {
-		return model.Session{}, errors.New("a battery test already exists; use status or stop")
+		return model.Session{}, errors.New("a battery benchmark already exists; use status or stop")
 	} else if !errors.Is(err, store.ErrNoActiveSession) {
 		return model.Session{}, err
 	}
@@ -40,7 +40,7 @@ func (e *Engine) Start(config model.Config) (model.Session, error) {
 		return model.Session{}, err
 	}
 	if sample.OnAC {
-		return model.Session{}, errors.New("disconnect AC power before starting a battery test")
+		return model.Session{}, errors.New("disconnect AC power before starting a battery benchmark")
 	}
 	if !model.IsSampleInterval(config.Interval) {
 		return model.Session{}, errors.New("sample interval must be one of: 5s, 15s, 30s, 1m, 2m, 3m, 5m, 10m")
@@ -81,8 +81,8 @@ func (e *Engine) Start(config model.Config) (model.Session, error) {
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	cmd.Env = append(os.Environ(),
-		"BTSTOPWATCH_STATE_DIR="+e.Store.Root,
-		"BTSTOPWATCH_POWER_DIR="+e.PowerRoot,
+		"BATTBENCH_STATE_DIR="+e.Store.Root,
+		"BATTBENCH_POWER_DIR="+e.PowerRoot,
 	)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {

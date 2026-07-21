@@ -10,9 +10,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/sulte4/btStopwatch/internal/engine"
-	"github.com/sulte4/btStopwatch/internal/model"
-	"github.com/sulte4/btStopwatch/internal/store"
+	"github.com/sulte4/BattBench/internal/engine"
+	"github.com/sulte4/BattBench/internal/model"
+	"github.com/sulte4/BattBench/internal/store"
 )
 
 func TestDashboardFitsTerminalSizes(t *testing.T) {
@@ -151,7 +151,7 @@ func TestEmptyResultsOnlyOffersBackNavigation(t *testing.T) {
 	m.results = nil
 
 	view := m.View().Content
-	if !strings.Contains(view, "No completed battery tests yet") {
+	if !strings.Contains(view, "No completed battery benchmarks yet") {
 		t.Fatal("empty results guidance is missing")
 	}
 	if strings.Contains(view, "Enter/l Open") {

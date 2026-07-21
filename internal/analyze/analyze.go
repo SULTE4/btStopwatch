@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sulte4/btStopwatch/internal/model"
+	"github.com/sulte4/BattBench/internal/model"
 )
 
 const rapidWindow = 5 * time.Minute

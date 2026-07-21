@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sulte4/btStopwatch/internal/model"
+	"github.com/sulte4/BattBench/internal/model"
 )
 
 func TestSessionPersistenceAndResultHistory(t *testing.T) {

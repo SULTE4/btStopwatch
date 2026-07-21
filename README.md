@@ -1,182 +1,116 @@
-# BT Stopwatch
+# BattBench
 
-A Linux battery-life benchmarking tool with background recording, CLI controls,
-shutdown recovery, and a btop-inspired terminal dashboard.
+**BattBench is a Linux laptop battery benchmark with a terminal dashboard.** It measures real-world battery life from unplugging to shutdown, records battery telemetry in a detached background process, and turns each run into a durable report with discharge rate, rapid-drain periods, sampling gaps, and a battery chart.
 
-<p align="center">
-  <img
-    src="docs/images/result-detail.png"
-    alt="BT Stopwatch battery test result with discharge graph"
-    width="100%"
-  />
-</p>
+Use BattBench to compare power profiles, kernels, desktop environments, hardware changes, or everyday workloads with repeatable battery benchmark runs.
 
-## Features
+## Why BattBench?
 
-- Records battery discharge over time
-- Runs through a detached background worker
-- Interactive terminal dashboard
-- Battery percentage and discharge graph
-- Estimated drain rate and remaining runtime
-- Test history with detailed result views
-- Detects AC reconnection
-- Recovers completed tests after a shutdown
-- Configurable sampling intervals
-- Stores data using the XDG state directory convention
+- **Benchmark real battery life** instead of relying on an instant time-remaining estimate.
+- **Close the terminal safely** while the detached recorder continues sampling.
+- **Recover shutdown results** from the final durable sample after the laptop powers off.
+- **Spot abnormal drain** with configurable rapid-discharge detection.
+- **See suspend and sampling gaps** instead of silently treating them as normal data.
+- **Review past runs** in a btop-inspired terminal UI or plain-text reports.
+- **Read Linux battery telemetry** including charge, power, voltage, and multi-battery capacity.
 
-## Installation
+## How it works
 
-### Requirements
+1. BattBench reads battery and AC data from Linux sysfs at `/sys/class/power_supply`.
+2. Starting a benchmark launches a detached recorder, so the benchmark survives terminal exit.
+3. Samples are synced to disk throughout the run for shutdown-safe recovery.
+4. The benchmark ends when you stop it, reconnect AC power, or the laptop shuts down.
+5. BattBench calculates runtime, average drain, rapid-drain periods, gaps, and a discharge chart.
 
-- Linux
-- Go 1.26 or newer
-- GNU Make
+For the most comparable results, begin near 100%, disconnect AC power, and use the same workload and power settings for every run.
 
-Clone and install the application:
+## Requirements
 
-```bash
-git clone https://github.com/SULTE4/btStopwatch.git
-cd btStopwatch
+- Linux with battery information exposed through `/sys/class/power_supply`
+- Go 1.26.4 or newer to build from source
+- GNU Make for the provided build commands
 
+## Build and install
+
+After renaming the GitHub repository to `BattBench`, clone and install it with:
+
+```sh
+git clone https://github.com/SULTE4/BattBench.git
+cd BattBench
 make test
 make install
 ```
 
-Make sure `~/.local/bin` is included in your `PATH`:
+The default install location is `~/.local/bin`. Make sure it is on your `PATH`, then launch the dashboard:
 
-```bash
-export PATH="$HOME/.local/bin:$PATH"
+```sh
+battbench
 ```
 
-To make this permanent, add the command to your shell configuration file,
-such as `~/.bashrc` or `~/.zshrc`.
+Install somewhere else by overriding `PREFIX`:
+
+```sh
+make install PREFIX=/usr/local
+```
 
 ## Quick start
 
-Open the interactive dashboard:
+Run a benchmark without keeping the terminal UI open:
 
-```bash
-btstopwatch
+```sh
+battbench start
+battbench status
+battbench stop
+battbench results
 ```
 
-Or control a test directly through the CLI:
+Start with a different sampling interval or rapid-drain threshold:
 
-```bash
-btstopwatch start
-btstopwatch status
-btstopwatch stop
-btstopwatch results
+```sh
+battbench start --interval 30s --rapid-threshold 25
 ```
 
-Disconnect the AC adapter before starting a battery test. Starting at 100% is
-recommended, but not required.
+Sampling presets are `5s`, `15s`, `30s`, `1m`, `2m`, `3m`, `5m`, and `10m`; the default is `1m`. Short intervals give finer detail and produce more disk writes. Long intervals reduce writes, but AC detection and the final shutdown estimate can be late by up to one interval.
 
-## Screenshots
+## Commands
 
-### Dashboard
+| Command | Purpose |
+| --- | --- |
+| `battbench` | Open the interactive terminal dashboard |
+| `battbench start [options]` | Start a detached battery benchmark |
+| `battbench status` | Show the active benchmark and current drain rate |
+| `battbench stop` | Stop and finalize the active benchmark |
+| `battbench results [session-id]` | List saved runs or print one report |
+| `battbench help` | Show CLI usage |
 
-The dashboard displays the current battery state, elapsed time, drain rate,
-power usage, remaining runtime, and discharge history.
+The dashboard supports keyboard and Vim-style navigation. Its battery chart uses a fixed 0–100% scale and plots the full session against elapsed time, including start and end clock times.
 
-<p align="center">
-  <img
-    src="docs/images/dashboard.png"
-    alt="BT Stopwatch main dashboard"
-    width="100%"
-  />
-</p>
+## Results and data
 
-### Result history
+Each completed benchmark stores structured JSON data and a readable text report. Reports include:
 
-Previously recorded battery tests can be selected and opened from the result
-history screen.
+- benchmark duration and start/end charge
+- completion reason and whether shutdown recovery estimated the end
+- average discharge rate in percent per hour
+- rapid-drain periods and suspend/sample gaps
+- sample count, interval, and a terminal battery chart
 
-<p align="center">
-  <img
-    src="docs/images/results-history.png"
-    alt="BT Stopwatch result history"
-    width="100%"
-  />
-</p>
-
-### Result details
-
-Each result includes its duration, charge change, average drain rate, ending
-reason, sampling information, and complete discharge graph.
-
-<p align="center">
-  <img
-    src="docs/images/result-detail.png"
-    alt="BT Stopwatch detailed battery test result"
-    width="100%"
-  />
-</p>
-
-## Sampling intervals
-
-The available sampling presets are:
-
-```text
-5s, 15s, 30s, 1m, 2m, 3m, 5m, 10m
-```
-
-The default interval is `1m`.
-
-Shorter intervals provide more detailed measurements but cause more frequent
-state writes. Longer intervals reduce writes, but AC detection and shutdown
-recovery may be delayed by up to one sampling interval.
-
-## Data storage and recovery
-
-Results are stored under:
-
-```text
-$XDG_STATE_HOME/btstopwatch
-```
-
-When `XDG_STATE_HOME` is not set, the fallback location is:
-
-```text
-~/.local/state/btstopwatch
-```
-
-The worker periodically saves durable battery samples. If the laptop shuts
-down during a test, launch `btstopwatch` after reboot to recover the result
-from the last saved sample.
-
-## Development
-
-Run the test suite:
-
-```bash
-make test
-```
-
-Build the project:
-
-```bash
-go build ./...
-```
-
-Run directly from the source:
-
-```bash
-go run ./cmd/btstopwatch
-```
-
-> Adjust the final command if the executable package uses a different path.
+BattBench stores state under `$XDG_STATE_HOME/battbench`, or `~/.local/state/battbench` when `XDG_STATE_HOME` is unset. Set `BATTBENCH_STATE_DIR` to use a custom location.
 
 ## Limitations
 
-- Linux only
-- Battery metrics depend on information exposed by the laptop and kernel
-- Power and remaining-time estimates may fluctuate under changing workloads
-- AC detection may be delayed according to the selected sampling interval
-- Results from different laptops should not be compared without controlling
-  screen brightness, workload, wireless connectivity, and power settings
+- BattBench currently supports Linux only.
+- Available metrics depend on what the laptop firmware and kernel expose through sysfs.
+- Power draw and remaining-runtime estimates fluctuate as workloads change.
+- AC detection and shutdown recovery can be delayed by one sampling interval.
+- Meaningful comparisons require consistent brightness, workload, networking, and power settings.
 
-## License
+## Development
 
-Add a license before distributing or accepting substantial external
-contributions. The MIT License is a practical choice for a small open-source
-CLI application.
+```sh
+make build
+make test
+make clean
+```
+
+The project is organized into focused packages for Linux battery telemetry, detached recording, durable storage, analysis, reporting, and the terminal UI under `internal/`.

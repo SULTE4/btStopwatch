@@ -9,12 +9,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/sulte4/btStopwatch/internal/analyze"
-	"github.com/sulte4/btStopwatch/internal/battery"
-	"github.com/sulte4/btStopwatch/internal/engine"
-	"github.com/sulte4/btStopwatch/internal/model"
-	"github.com/sulte4/btStopwatch/internal/report"
-	"github.com/sulte4/btStopwatch/internal/store"
+	"github.com/sulte4/BattBench/internal/analyze"
+	"github.com/sulte4/BattBench/internal/battery"
+	"github.com/sulte4/BattBench/internal/engine"
+	"github.com/sulte4/BattBench/internal/model"
+	"github.com/sulte4/BattBench/internal/report"
+	"github.com/sulte4/BattBench/internal/store"
 )
 
 var (
@@ -79,7 +79,7 @@ func New(eng *engine.Engine, st *store.Store, recovered *model.Result) *Model {
 	if recovered != nil {
 		m.result = recovered
 		m.screen = resultDetail
-		m.message = "Recovered interrupted battery test"
+		m.message = "Recovered interrupted battery benchmark"
 	}
 	return m
 }
@@ -116,7 +116,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.result = &msg.result
 			m.screen = resultDetail
-			m.message = "Battery test finalized"
+			m.message = "Battery benchmark finalized"
 			m.reload()
 		}
 	case tea.KeyPressMsg:
@@ -306,7 +306,7 @@ func (m *Model) headerView() string {
 	if m.running {
 		state, color = "RECORDING", green
 	}
-	title := lipgloss.NewStyle().Bold(true).Foreground(cyan).Render(" BT STOPWATCH ")
+	title := lipgloss.NewStyle().Bold(true).Foreground(cyan).Render(" BATTBENCH ")
 	status := lipgloss.NewStyle().Bold(true).Foreground(color).Render(state)
 	right := ""
 	if m.running {
@@ -442,7 +442,7 @@ func (m *Model) historyView() string {
 	h := m.bodyHeight()
 	var lines []string
 	if len(m.results) == 0 {
-		lines = append(lines, "", "No completed battery tests yet.", "", "Run a battery test from Dashboard, then return here.")
+		lines = append(lines, "", "No completed battery benchmarks yet.", "", "Run a battery benchmark from Dashboard, then return here.")
 	}
 	limit := max(1, h-4)
 	start := 0
@@ -509,7 +509,7 @@ func (m *Model) settingsView() string {
 
 func (m *Model) confirmView() string {
 	h := m.bodyHeight()
-	content := "\nStop and finalize the active battery test?\n\n" +
+	content := "\nStop and finalize the active battery benchmark?\n\n" +
 		lipgloss.NewStyle().Foreground(red).Bold(true).Render("YES") + "    " +
 		lipgloss.NewStyle().Foreground(dim).Render("NO")
 	return renderPanel("CONFIRM STOP", content, m.width, h)
@@ -576,7 +576,7 @@ func (m *Model) compactView() string {
 	if m.running {
 		state = "recording"
 	}
-	return fmt.Sprintf("BT STOPWATCH\n%s\n%s\n\nTerminal: %dx%d\nResize to 60x24\n\n%s",
+	return fmt.Sprintf("BATTBENCH\n%s\n%s\n\nTerminal: %dx%d\nResize to 60x24\n\n%s",
 		m.breadcrumbText(), strings.ToUpper(state), m.width, m.height, m.message)
 }
 
