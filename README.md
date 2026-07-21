@@ -14,6 +14,44 @@ Use BattBench to compare power profiles, kernels, desktop environments, hardware
 - **Review past runs** in a btop-inspired terminal UI or plain-text reports.
 - **Read Linux battery telemetry** including charge, power, voltage, and multi-battery capacity.
 
+## Screenshots
+
+### Dashboard
+
+The dashboard shows the current battery state, elapsed time, drain rate, power usage, estimated remaining runtime, and discharge history.
+
+<p align="center">
+  <img
+    src="docs/images/dashboard.png"
+    alt="BattBench terminal dashboard with battery statistics and discharge history"
+    width="100%"
+  />
+</p>
+
+### Results history
+
+Browse completed benchmark runs and open a saved result for detailed analysis.
+
+<p align="center">
+  <img
+    src="docs/images/results-history.png"
+    alt="BattBench results history showing completed battery benchmarks"
+    width="100%"
+  />
+</p>
+
+### Result details
+
+Each result summarizes runtime, charge change, average drain, completion reason, sampling information, and the full discharge graph.
+
+<p align="center">
+  <img
+    src="docs/images/result-detail.png"
+    alt="BattBench benchmark result with battery-life discharge graph"
+    width="100%"
+  />
+</p>
+
 ## How it works
 
 1. BattBench reads battery and AC data from Linux sysfs at `/sys/class/power_supply`.
